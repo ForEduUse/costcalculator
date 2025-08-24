@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Handicraft Cost & Price Calculator</title>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--accent:#2e8b57;--muted:#6b7280;--accent-2:#e67e22}
+  body{font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);margin:0;color:#111}
+  .wrap{max-width:980px;margin:28px auto;padding:20px}
+  .header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .brand{width:56px;height:56px;background:var(--accent);color:#fff;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:20px}
+  .title h1{margin:0;font-size:20px} .title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 380px;gap:18px;margin-top:16px}
+  .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(16,24,40,0.06)}
+  .controls .row{display:flex;gap:8px;margin-bottom:10px}
+  select,input[type="number"],input[type="text"]{width:100%;padding:10px;border:1px solid #e6e9ee;border-radius:8px;font-size:14px}
+  button{padding:10px 12px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+  button.secondary{background:#fff;color:var(--accent);border:1px solid #e6e9ee}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:8px;border-bottom:1px solid #f0f0f0;text-align:left}
+  th{background:#fafafa;color:var(--muted);font-weight:600}
+  .muted{color:var(--muted);font-size:13px}
+  .totals{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .big{font-size:18px;font-weight:700}
+  .highlight{color:var(--accent-2);font-weight:700}
+  .small-note{font-size:12px;color:var(--muted);margin-top:8px}
+  .footer{margin-top:16px;font-size:12px;color:var(--muted)}
+  @media (max-width:880px){.grid{grid-template-columns:1fr;}.header{gap:10px}.brand{width:48px;height:48px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand">HC</div>
+    <div class="title">
+      <h1>Handicraft Cost & Selling Price Calculator</h1>
+      <p class="muted">Select a product, optionally fetch live material prices from a Google Sheet, and compute suggested selling price.</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- left: main controls + results -->
+    <div class="card">
+      <div class="controls">
+        <div style="margin-bottom:14px">
+          <label for="product">Handicraft product</label>
+          <select id="product">
+            <option value="">-- choose product --</option>
+            <option value="rotan chair">Rotan Chair</option>
+            <option value="rattan handbag">Rattan Handbag</option>
+            <option value="bamboo basket">Bamboo Basket</option>
+            <option value="woven mat">Woven Mat (Mengkuang)</option>
+            <option value="rattan side table">Rattan Side Table</option>
+            <option value="batik cloth">Batik Cloth</option>
+            <option value="wood carving">Wood Carving</option>
+            <option value="handmade pottery">Handmade Pottery</option>
+            <option value="beaded necklace">Beaded Necklace</option>
+            <option value="macrame wall art">Macrame Wall Art</option>
+            <option value="handmade lamp">Handmade Bamboo Lamp</option>
+            <option value="bamboo wind chime">Bamboo Wind Chime</option>
+            <option value="coconut shell bowl">Coconut Shell Bowl</option>
+            <option value="dreamcatcher">Dreamcatcher</option>
+            <option value="wooden toy">Wooden Toy</option>
+            <option value="handpainted mug">Hand-painted Ceramic Mug</option>
+            <option value="woven bag">Woven Bag</option>
+            <option value="flower wreath">Natural Flower Wreath</option>
+            <option value="paper quilling art">Paper Quilling Art</option>
+            <option value="handmade soap">Handmade Soap</option>
+          </select>
+        </div>
+
+        <div class="row" style="margin-bottom:12px">
+          <div style="flex:1">
+            <label for="margin">Profit margin (%)</label>
+            <input id="margin" type="number" placeholder="e.g. 30">
+          </div>
+          <div style="width:160px">
+            <label>&nbsp;</label>
+            <button id="calcBtn" onclick="calculate()">Calculate</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+          <div style="flex:1">
+            <label for="sheetId">Google Sheet ID (optional)</label>
+            <input id="sheetId" type="text" placeholder="paste sheet id (to fetch live prices)">
+            <div class="small-note">Publish the sheet to the web and use the ID from URL. See instructions below.</div>
+          </div>
+          <div style="width:140px">
+            <label>&nbsp;</label>
+            <button class="secondary" onclick="fetchSheetPrices()">Fetch Prices</button>
+          </div>
+        </div>
+
+        <div class="small-note">If live fetch fails or you don't provide a sheet, built-in price estimates are used.</div>
+      </div>
+
+      <div id="resultArea" style="margin-top:16px;display:none">
+        <h3 style="margin:0">Cost breakdown</h3>
+        <div id="resultTableContainer"></div>
+
+        <div class="totals">
+          <div class="muted">Total material cost: <span id="totalCost" class="big">RM 0.00</span></div>
+          <div id="priceSuggestions" style="display:none">
+            <div class="muted">Suggested selling price (with margin <span id="usedMargin">0</span>%): <span id="sellPrice" class="highlight">RM 0.00</span></div>
+            <div class="muted">Estimated profit: <span id="profitAmt" class="highlight">RM 0.00</span></div>
+          </div>
+        </div>
+
+        <div class="small-note" style="margin-top:10px">You can edit prices in your Google Sheet to update calculations.</div>
+      </div>
+    </div>
+
+    <!-- right: pricebook & info -->
+    <div class="card">
+      <h3 style="margin-top:0">Material price book (estimates)</h3>
+      <p class="muted">These built-in estimates are used if Google Sheet fetch isn't provided.</p>
+      <table>
+        <thead><tr><th>Material</th><th>Price (RM per unit)</th></tr></thead>
+        <tbody id="pricebookTable"></tbody>
+      </table>
+
+      <div style="margin-top:12px">
+        <h4 style="margin:8px 0 6px">How to publish a Google Sheet</h4>
+        <ol class="muted" style="padding-left:18px;margin:0;font-size:13px">
+          <li>Make a sheet with columns: <b>material</b> and <b>price</b>.</li>
+          <li>File → Publish to the web → Publish entire sheet.</li>
+          <li>Get the Sheet ID from the URL: between <code>/d/</code> and <code>/edit</code>.</li>
+          <li>Paste the Sheet ID above and click "Fetch Prices".</li>
+        </ol>
+      </div>
+      <div class="footer">Note: prices are indicative. Use your local rates for accuracy.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- built-in price book (materialKey -> price per unit) ---------- */
+const builtInPrices = {
+  // common handicraft materials (unit implied in product definitions below)
+  'rattan-kg': 45.00,     // RM per kg
+  'bamboo-kg': 2.30,
+  'bamboo-strips-pack': 6.80, // pack price example
+  'cotton-m': 10.00,      // RM per meter (fabric)
+  'dye-set': 15.00,
+  'wood-kg': 15.00,
+  'clay-kg': 3.00,
+  'glaze-kit': 10.00,
+  'beads-pack': 12.00,
+  'cotton-rope': 20.00,
+  'lamp-kit': 15.00,
+  'feathers-pack': 4.00,
+  'polish': 3.00,
+  'soap-base-kg': 20.00,
+  'threads': 2.00
+};
+
+/* ---------- products define materials and quantities or fixed-cost items ---------- */
+/* Each product is a map: label -> cost expression.
+   Cost expression may reference built-in price keys (e.g. 'rattan-kg') or be numeric. */
+
+const products = {
+  'rotan chair': {
+    'Rattan (3 kg)': ['rattan-kg', 3],
+    'Wood Frame (1 unit)': 25,
+    'Glue & Nails': 5,
+    'Labour (hrs)': 20
+  },
+  'rattan handbag': {
+    'Rattan (1.5 kg)': ['rattan-kg', 1.5],
+    'Lining fabric (m)': ['cotton-m', 1],
+    'Handles & zipper': 8,
+    'Labour (hrs)': 25
+  },
+  'bamboo basket': {
+    'Bamboo (2 kg)': ['bamboo-kg', 2],
+    'String & Glue': 3,
+    'Labour (hrs)': 10
+  },
+  'woven mat': {
+    'Mengkuang leaves (bundle)': 15,
+    'Dyes & finishing': 6,
+    'Labour (hrs)': 25
+  },
+  'rattan side table': {
+    'Rattan (4 kg)': ['rattan-kg', 4],
+    'Wood pieces & screws': 20,
+    'Varnish': 10,
+    'Labour (hrs)': 35
+  },
+  'batik cloth': {
+    'Cotton cloth (2 m)': ['cotton-m', 2],
+    'Dye & wax materials': ['dye-set', 1],
+    'Labour (hrs)': 25
+  },
+  'wood carving': {
+    'Wood block (2 kg)': ['wood-kg', 2],
+    'Tool wear & sandpaper': 5,
+    'Labour (hrs)': 40
+  },
+  'handmade pottery': {
+    'Clay (3 kg)': ['clay-kg', 3],
+    'Glaze & paint': ['glaze-kit', 1],
+    'Kiln firing': 20,
+    'Labour (hrs)': 30
+  },
+  'beaded necklace': {
+    'Beads & thread (pack)': ['beads-pack', 1],
+    'Clasp & findings': 2,
+    'Labour (hrs)': 8
+  },
+  'macrame wall art': {
+    'Cotton rope (m)': ['cotton-rope', 3],
+    'Wooden dowel': 5,
+    'Labour (hrs)': 15
+  },
+  'handmade lamp': {
+    'Bamboo frame': ['bamboo-strips-pack', 1],
+    'Lamp kit (socket + cable)': ['lamp-kit', 1],
+    'Paint/finish': ['polish', 1],
+    'Labour (hrs)': 20
+  },
+  'bamboo wind chime': {
+    'Bamboo pipes': 10,
+    'String & decorations': 5,
+    'Labour (hrs)': 8
+  },
+  'coconut shell bowl': {
+    'Coconut shells (pcs)': 5,
+    'Polish & finish': 3,
+    'Labour (hrs)': 7
+  },
+  'dreamcatcher': {
+    'Metal ring': 5,
+    'Feathers & beads': ['feathers-pack', 1],
+    'Thread & decorations': ['threads', 1],
+    'Labour (hrs)': 10
+  },
+  'wooden toy': {
+    'Wood pieces': 8,
+    'Paint & sealant': 5,
+    'Labour (hrs)': 12
+  },
+  'handpainted mug': {
+    'Ceramic blank': 8,
+    'Paint & glaze': 5,
+    'Labour (hrs)': 10
+  },
+  'woven bag': {
+    'Raffia/rattan material': ['rattan-kg', 1],
+    'Lining fabric': ['cotton-m', 0.5],
+    'Handles': 6,
+    'Labour (hrs)': 18
+  },
+  'flower wreath': {
+    'Dried flowers & base': 8,
+    'Ribbon & glue': 3,
+    'Labour (hrs)': 6
+  },
+  'paper quilling art': {
+    'Paper strips': 3,
+    'Glue & backing': 2,
+    'Labour (hrs)': 6
+  },
+  'handmade soap': {
+    'Soap base (kg)': ['soap-base-kg', 1],
+    'Essential oils & colorants': 6,
+    'Mold & packaging': 4,
+    'Labour (hrs)': 4
+  }
+};
+
+/* current live price map used for calculation (starts with builtInPrices) */
+let livePrices = Object.assign({}, builtInPrices);
+
+/* utility to build pricebook table in UI */
+function renderPricebook(){
+  const tbody = document.getElementById('pricebookTable');
+  tbody.innerHTML = '';
+  const rows = Object.keys(livePrices).sort();
+  rows.forEach(k=>{
+    const tr = document.createElement('tr');
+    const name = k.replace(/-/g,' ');
+    tr.innerHTML = `<td style="text-transform:capitalize">${name}</td><td>RM ${Number(livePrices[k]).toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+renderPricebook();
+
+/* calculate cost for selected product using current livePrices */
+function calculate(){
+  const sel = document.getElementById('product').value;
+  const marginInput = parseFloat(document.getElementById('margin').value);
+  const margin = isNaN(marginInput)? 0 : marginInput;
+  const out = document.getElementById('output');
+
+  if (!sel || !products[sel]) {
+    out.innerHTML = '<p class="muted">Please select a handicraft product from the list.</p>';
+    out.style.display = 'block';
+    return;
+  }
+
+  const items = products[sel];
+  let html = '<table><thead><tr><th>Material / Task</th><th>Cost (RM)</th></tr></thead><tbody>';
+  let total = 0;
+
+  for (const label in items){
+    const val = items[label];
+    let cost = 0;
+    if (Array.isArray(val)){
+      // val like ['rattan-kg', qty]
+      const key = val[0];
+      const qty = Number(val[1]) || 1;
+      const basePrice = Number(livePrices[key] || 0);
+      cost = basePrice * qty;
+    } else {
+      cost = Number(val);
+    }
+    total += cost;
+    html += `<tr><td>${label}</td><td>RM ${cost.toFixed(2)}</td></tr>`;
+  }
+
+  html += `<tr><td class="total">Total Cost</td><td class="total">RM ${total.toFixed(2)}</td></tr>`;
+  html += '</tbody></table>';
+
+  if (margin >= 0){
+    const sellPrice = total * (1 + margin/100);
+    const profit = sellPrice - total;
+    html += `<div style="margin-top:10px"><div class="muted">Profit margin: <b>${margin}%</b></div>`;
+    html += `<div class="muted">Suggested selling price: <span class="highlight">RM ${sellPrice.toFixed(2)}</span></div>`;
+    html += `<div class="muted">Estimated profit: <span class="highlight">RM ${profit.toFixed(2)}</span></div></div>`;
+  }
+
+  out.innerHTML = html;
+  out.style.display = 'block';
+
+  // update right-hand totals
+  document.getElementById('totalCost').innerText = 'RM ' + total.toFixed(2);
+  document.getElementById('usedMargin').innerText = margin;
+  if (margin >= 0){
+    document.getElementById('priceSuggestions').style.display = 'block';
+    document.getElementById('sellPrice').innerText = 'RM ' + (total*(1+margin/100)).toFixed(2);
+    document.getElementById('profitAmt').innerText = 'RM ' + (total*(margin/100)).toFixed(2);
+  } else {
+    document.getElementById('priceSuggestions').style.display = 'none';
+  }
+}
+
+/* ---------- fetch prices from Google Sheet published to web ----------
+   The Google Sheet must be published. We'll use the gviz endpoint:
+   https://docs.google.com/spreadsheets/d/SHEETID/gviz/tq?tqx=out:json
+   Expect sheet with columns 'material' and 'price'.
+------------------------------------------------------------------------*/
+async function fetchSheetPrices(){
+  const sheetId = document.getElementById('sheetId').value.trim();
+  if (!sheetId){
+    alert('Paste your Google Sheet ID (the long id in the sheet URL) and Publish the sheet to the web first.');
+    return;
+  }
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Fetch failed: ' + res.status);
+    const text = await res.text();
+    // gviz returns "/*O_o*/\ngoogle.visualization.Query.setResponse(...);"
+    const jsonText = text.replace(/^.*setResponse\(/, '').replace(/\);$/, '');
+    const data = JSON.parse(jsonText);
+    const rows = data.table.rows;
+    // parse rows: assume first column material, second column price
+    const newPrices = {};
+    for (const r of rows){
+      const mat = (r.c[0] && r.c[0].v) ? String(r.c[0].v).toLowerCase().trim() : null;
+      const priceVal = (r.c[1] && (r.c[1].v!==null)) ? Number(r.c[1].v) : null;
+      if (mat && !isNaN(priceVal)){
+        // normalize key: try to match builtIn key names by fuzzy rules
+        // we accept keys that are same, or contain the material word
+        // add as raw mapping
+        newPrices[mat] = priceVal;
+      }
+    }
+
+    // merge newPrices into livePrices by trying to match product definitions
+    // for simple approach: for each builtIn key, check if any sheet row contains that key word
+    const lp = Object.assign({}, livePrices);
+
+    // iterate all sheet entries and attach directly as a new mapping.
+    // For matching we support exact keys like 'rattan-kg' OR generic keywords like 'rattan'
+    for (const mat in newPrices){
+      const price = newPrices[mat];
+      // attempt to find best slot:
+      // if mat matches a builtIn key name directly, use it
+      if (livePrices.hasOwnProperty(mat)) {
+        lp[mat] = price;
+        continue;
+      }
+      // otherwise attempt to map keywords:
+      // rattan -> rattan-kg, bamboo -> bamboo-kg, clay -> clay-kg, beads -> beads-pack, etc.
+      if (mat.includes('rattan')) lp['rattan-kg'] = price;
+      else if (mat.includes('bamboo')) lp['bamboo-kg'] = price;
+      else if (mat.includes('cotton')) lp['cotton-m'] = price;
+      else if (mat.includes('dye')) lp['dye-set'] = price;
+      else if (mat.includes('wood')) lp['wood-kg'] = price;
+      else if (mat.includes('clay')) lp['clay-kg'] = price;
+      else if (mat.includes('glaze')) lp['glaze-kit'] = price;
+      else if (mat.includes('bead')) lp['beads-pack'] = price;
+      else if (mat.includes('rope')||mat.includes('cord')) lp['cotton-rope'] = price;
+      else if (mat.includes('lamp')) lp['lamp-kit'] = price;
+      else if (mat.includes('feather')) lp['feathers-pack'] = price;
+      else if (mat.includes('soap')) lp['soap-base-kg'] = price;
+      else {
+        // fallback: store under raw key, also available in pricebook UI
+        lp[mat] = price;
+      }
+    }
+
+    livePrices = lp;
+    renderPricebook();
+    alert('Prices updated from Google Sheet. Now re-run Calculate to use updated prices.');
+  } catch (err){
+    console.error(err);
+    alert('Failed to fetch sheet. Ensure the sheet is published to web and Sheet ID is correct.');
+  }
+}
+
+</script>
+</body>
+</html>
